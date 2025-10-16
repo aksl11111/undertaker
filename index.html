@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Jeu Undertaker - Mots Secrets</title>
+  <style>
+    /* Styles simples et mobiles */
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      height: 100vh;
+      align-items: center;
+      justify-content: center;
+      background: #f0f2f5;
+      color: #333;
+    }
+    #app {
+      width: 90vw;
+      max-width: 400px;
+      background: white;
+      padding: 20px 25px;
+      border-radius: 10px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+      text-align: center;
+    }
+    h1 {
+      margin-bottom: 20px;
+      font-weight: 700;
+      color: #2c3e50;
+    }
+    form {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    input[type="text"] {
+      padding: 10px;
+      font-size: 16px;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+    }
+    button {
+      margin-top: 15px;
+      padding: 12px;
+      font-size: 16px;
+      border: none;
+      background-color: #3498db;
+      color: white;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background-color 0.3s ease;
+    }
+    button:hover:not(:disabled) {
+      background-color: #2980b9;
+    }
+    button:disabled {
+      background-color: #95a5a6;
+      cursor: default;
+    }
+    #word-display {
+      font-size: 28px;
+      font-weight: 700;
+      margin: 25px 0;
+      min-height: 50px;
+      color: #27ae60;
+    }
+    #next-btn {
+      padding: 14px;
+      font-size: 18px;
+      border-radius: 8px;
+      background-color: #e67e22;
+      border: none;
+      color: white;
+      cursor: pointer;
+      transition: background-color 0.3s ease;
+    }
+    #next-btn:hover {
+      background-color: #d35400;
+    }
+    #final-message {
+      font-size: 22px;
+      color: #8e44ad;
+      margin: 20px 0;
+    }
+    @media (max-width: 400px) {
+      #app {
+        padding: 15px 20px;
+      }
+      #word-display {
+        font-size: 24px;
+      }
+      button, input[type="text"] {
+        font-size: 14px;
+        padding: 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- Page d'accueil - formulaire joueurs -->
+    <div id="home-screen">
+      <h1>Jeu Undertaker - Mots Secrets</h1>
+      <form id="players-form">
+        <label for="players-input">Entrez les noms des joueurs (minimum 3), séparés par une virgule :</label>
+        <input type="text" id="players-input" placeholder="Ex : Alice, Bob, Charlie" required />
+        <button type="submit">Commencer la partie</button>
+      </form>
+    </div>
+
+    <!-- Ecran affichage mot secret par joueur -->
+    <div id="game-screen" style="display:none;">
+      <h2 id="player-name"></h2>
+      <div id="word-display"></div>
+      <button id="next-btn">Voir mon mot</button>
+    </div>
+
+    <!-- Ecran final -->
+    <div id="final-screen" style="display:none;">
+      <div id="final-message">Tous les joueurs ont vu leur mot !</div>
+      <button id="restart-btn">Recommencer une partie</button>
+    </div>
+  </div>
+
+  <script>
+    // Liste des paires de mots similaires (mot commun / mot de l'Undertaker)
+    const wordPairs = [
+      ["Chien", "Loup"],
+      ["Reine", "Roi"],
+      ["Feu", "Fumée"],
+      ["Mer", "Lac"],
+      ["Pomme", "Poire"],
+      ["Chat", "Panthère"],
+      ["Fleur", "Rose"],
+      ["Montagne", "Colline"],
+      ["Clé", "Serrure"],
+      ["Etoile", "Planète"]
+    ];
+
+    // Références DOM
+    const homeScreen = document.getElementById('home-screen');
+    const gameScreen = document.getElementById('game-screen');
+    const finalScreen = document.getElementById('final-screen');
+
+    const playersForm = document.getElementById('players-form');
+    const playersInput = document.getElementById('players-input');
+
+    const playerNameEl = document.getElementById('player-name');
+    const wordDisplay = document.getElementById('word-display');
+    const nextBtn = document.getElementById('next-btn');
+
+    const restartBtn = document.getElementById('restart-btn');
+
+    // Variables de la partie
+    let players = [];
+    let assignments = []; // mots attribués aux joueurs (même mot sauf l'undertaker)
+    let currentIndex = 0;
+
+    // Fonction shuffle Fisher-Yates
+    function shuffleArray(array) {
+      for(let i = array.length -1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+      }
+      return array;
+    }
+
+    // Démarrage de la partie
+    function startGame() {
+      homeScreen.style.display = 'none';
+      finalScreen.style.display = 'none';
+      gameScreen.style.display = 'block';
+      currentIndex = 0;
+
+      prepareNextPlayer();
+    }
+
+    // Prépare l'affichage du joueur actuel
+    function prepareNextPlayer() {
+      if(currentIndex >= players.length) {
+        showFinalScreen();
+        return;
+      }
+
+      playerNameEl.textContent = `Joueur : ${players[currentIndex]}`;
+      wordDisplay.textContent = '';
+      nextBtn.textContent = 'Voir mon mot';
+      nextBtn.disabled = false;
+    }
+
+    // Affichage final
+    function showFinalScreen() {
+      gameScreen.style.display = 'none';
+      finalScreen.style.display = 'block';
+    }
+
+    // Gestion du clic sur "Suivant"
+    nextBtn.addEventListener('click', () => {
+      if(nextBtn.textContent === 'Voir mon mot') {
+        // Affiche le mot secret du joueur
+        wordDisplay.textContent = assignments[currentIndex];
+        nextBtn.textContent = 'Suivant';
+      } else {
+        // Passe au joueur suivant, efface l'écran pour garder secret
+        currentIndex++;
+        playerNameEl.textContent = '';
+        wordDisplay.textContent = '';
+        prepareNextPlayer();
+      }
+    });
+
+    // Recommencer la partie
+    restartBtn.addEventListener('click', () => {
+      players = [];
+      assignments = [];
+      currentIndex = 0;
+      playersInput.value = '';
+
+      finalScreen.style.display = 'none';
+      homeScreen.style.display = 'block';
+    });
+
+    // Soumission du formulaire joueurs
+    playersForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+
+      // Récupère les joueurs, trim, filtre vide
+      let rawNames = playersInput.value.split(',');
+      players = rawNames.map(n => n.trim()).filter(n => n.length > 0);
+
+      if(players.length < 3) {
+        alert('Veuillez entrer au moins 3 joueurs pour ce jeu.');
+        return;
+      }
+
+      // Choisir au hasard une paire de mots dans la liste
+      const pair = wordPairs[Math.floor(Math.random() * wordPairs.length)];
+      // Choisir au hasard qui est l'Undertaker
+      const undertakerIndex = Math.floor(Math.random() * players.length);
+
+      // Attribution des mots :
+      // Tous ont pair[0] sauf l'undertaker qui a pair[1]
+      assignments = players.map((_, i) => i === undertakerIndex ? pair[1] : pair[0]);
+
+      // Démarrer la partie
+      startGame();
+    });
+  </script>
+</body>
+</html>
